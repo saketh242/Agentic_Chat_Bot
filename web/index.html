@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Blog Search App</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "Segoe UI", sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #f5f6f8;
+      }
+      header {
+        background: #1c1f26;
+        color: #fff;
+        padding: 20px 32px;
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 24px 32px 48px;
+        display: grid;
+        gap: 24px;
+      }
+      section {
+        background: #fff;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      }
+      h2 {
+        margin-top: 0;
+      }
+      form {
+        display: grid;
+        gap: 12px;
+      }
+      input, textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #d0d7de;
+      }
+      button {
+        padding: 10px 16px;
+        border-radius: 8px;
+        border: none;
+        background: #2563eb;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.secondary {
+        background: #111827;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+      }
+      .post-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px;
+        background: #fafafa;
+      }
+      .post-card button {
+        background: #0f766e;
+      }
+      .tag {
+        display: inline-block;
+        background: #e0f2fe;
+        color: #0369a1;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      .error {
+        color: #b91c1c;
+        font-size: 14px;
+      }
+      .success {
+        color: #15803d;
+        font-size: 14px;
+      }
+      .similar-list {
+        display: grid;
+        gap: 8px;
+        margin-top: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      function App() {
+        const [token, setToken] = useState("");
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+        const [message, setMessage] = useState("");
+        const [error, setError] = useState("");
+        const [search, setSearch] = useState("");
+        const [posts, setPosts] = useState([]);
+        const [selected, setSelected] = useState(null);
+        const [title, setTitle] = useState("");
+        const [content, setContent] = useState("");
+
+        useEffect(() => {
+          fetchPosts();
+        }, [search]);
+
+        async function fetchPosts() {
+          const params = new URLSearchParams();
+          if (search) {
+            params.set("search", search);
+          }
+          const response = await fetch(`/api/posts?${params.toString()}`);
+          const data = await response.json();
+          setPosts(data);
+        }
+
+        async function viewPost(id) {
+          const response = await fetch(`/api/posts/${id}`);
+          const data = await response.json();
+          setSelected(data);
+        }
+
+        async function handleRegister(event) {
+          event.preventDefault();
+          setMessage("");
+          setError("");
+          const response = await fetch("/api/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            setError(data.error || "Registration failed");
+            return;
+          }
+          setMessage("Registered successfully. Please login.");
+        }
+
+        async function handleLogin(event) {
+          event.preventDefault();
+          setMessage("");
+          setError("");
+          const response = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            setError(data.error || "Login failed");
+            return;
+          }
+          setToken(data.token);
+          setMessage("Logged in. You can create posts now.");
+        }
+
+        async function handleCreatePost(event) {
+          event.preventDefault();
+          setMessage("");
+          setError("");
+          const response = await fetch("/api/posts", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ title, content }),
+          });
+          const data = await response.json();
+          if (!response.ok) {
+            setError(data.error || "Unable to create post");
+            return;
+          }
+          setTitle("");
+          setContent("");
+          setMessage("Post published!");
+          fetchPosts();
+        }
+
+        return (
+          <>
+            <header>
+              <h1>Blog Search Engine</h1>
+              <p>Simple email/password auth and keyword search.</p>
+            </header>
+            <main>
+              <section>
+                <h2>Authentication</h2>
+                <form className="row">
+                  <div>
+                    <label>Email</label>
+                    <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
+                  </div>
+                  <div>
+                    <label>Password</label>
+                    <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
+                  </div>
+                  <div>
+                    <label>&nbsp;</label>
+                    <div style={{ display: "flex", gap: "12px" }}>
+                      <button onClick={handleRegister} type="submit">Register</button>
+                      <button onClick={handleLogin} type="button" className="secondary">Login</button>
+                    </div>
+                  </div>
+                </form>
+                {message && <p className="success">{message}</p>}
+                {error && <p className="error">{error}</p>}
+                {token && <p className="tag">Session token active</p>}
+              </section>
+
+              <section>
+                <h2>Create a post</h2>
+                <form onSubmit={handleCreatePost}>
+                  <input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Post title"
+                    required
+                  />
+                  <textarea
+                    rows="6"
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    placeholder="Write something..."
+                    required
+                  />
+                  <button type="submit" disabled={!token}>Publish</button>
+                  {!token && <p className="error">Login to publish a post.</p>}
+                </form>
+              </section>
+
+              <section>
+                <h2>Search posts</h2>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search by title or content"
+                />
+                <div className="row" style={{ marginTop: "16px" }}>
+                  {posts.map((post) => (
+                    <div key={post.id} className="post-card">
+                      <h3>{post.title}</h3>
+                      <p>{post.content.slice(0, 120)}...</p>
+                      <button onClick={() => viewPost(post.id)}>View</button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {selected && (
+                <section>
+                  <h2>{selected.post.title}</h2>
+                  <p>{selected.post.content}</p>
+                  <h3>Similar posts</h3>
+                  <div className="similar-list">
+                    {selected.similarPosts.length ? (
+                      selected.similarPosts.map((post) => (
+                        <button key={post.id} className="secondary" onClick={() => viewPost(post.id)}>
+                          {post.title}
+                        </button>
+                      ))
+                    ) : (
+                      <p>No similar posts yet. Add more content to see recommendations.</p>
+                    )}
+                  </div>
+                </section>
+              )}
+            </main>
+          </>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
